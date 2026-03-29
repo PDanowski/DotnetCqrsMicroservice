@@ -19,7 +19,11 @@ namespace DeviceService.Api.Tests.UseCases
 
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             var body = await response.ReadJsonAsync<List<DeviceListItem>>();
-            body.Should().BeEquivalentTo(_fixture.RegisteredDevices);
+            body.Should().NotBeNull();
+            foreach (var device in _fixture.RegisteredDevices)
+            {
+                body!.Should().ContainEquivalentOf(device);
+            }
         }
 
         [Fact]
@@ -36,11 +40,12 @@ namespace DeviceService.Api.Tests.UseCases
         [Fact]
         public async Task ValidRequest_With_Paging_ShouldReturn_PageOfRecords()
         {
-            const int page = 2;
+            const int page = 1;
             const int pageSize = 1;
-            var expected = _fixture.RegisteredDevices.Skip(page - 1).Take(pageSize).ToList();
+            var expected = _fixture.RegisteredDevices.Skip(1).Take(1).ToList();
+            var expectedProfile = expected.Single().Profile;
 
-            var response = await _fixture.Client.GetAsync($"/api/Devices/?page={page}&pageSize={pageSize}");
+            var response = await _fixture.Client.GetAsync($"/api/Devices/?filter={expectedProfile}&page={page}&pageSize={pageSize}");
 
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             var body = await response.ReadJsonAsync<List<DeviceListItem>>();

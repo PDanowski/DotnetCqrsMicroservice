@@ -1,8 +1,5 @@
-using DeviceService.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 
 namespace DeviceService.Api.Tests
@@ -13,10 +10,13 @@ namespace DeviceService.Api.Tests
 
         protected override IHost CreateHost(IHostBuilder builder)
         {
-            builder.ConfigureServices(services =>
+            builder.ConfigureAppConfiguration((_, configBuilder) =>
             {
-                services.RemoveAll(typeof(DbContextOptions<DeviceDbContext>));
-                services.AddDbContext<DeviceDbContext>(options => options.UseInMemoryDatabase(_dbName));
+                configBuilder.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["UseInMemoryDb"] = "true",
+                    ["InMemoryDatabaseName"] = _dbName
+                });
             });
 
             return base.CreateHost(builder);

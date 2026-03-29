@@ -6,11 +6,22 @@ namespace DeviceService.Api
 {
     public static class Configuration
     {
-        public static IServiceCollection AddDeviceServices(this IServiceCollection services)
-            => services
-                .AddDbContext<DeviceDbContext>(
-                    options => options.UseSqlServer("name=ConnectionStrings:DeviceDb"))
+        public static IServiceCollection AddDeviceServices(this IServiceCollection services, IConfiguration configuration)
+        {
+            var useInMemoryDb = configuration.GetValue<bool>("UseInMemoryDb");
+
+            if (useInMemoryDb)
+            {
+                var dbName = configuration.GetValue<string>("InMemoryDatabaseName") ?? "DevicesDb";
+                return services
+                    .AddDbContext<DeviceDbContext>(options => options.UseInMemoryDatabase(dbName))
+                    .ConfigureDbContext();
+            }
+
+            return services
+                .AddDbContext<DeviceDbContext>(options => options.UseSqlServer("name=ConnectionStrings:DeviceDb"))
                 .ConfigureDbContext();
+        }
 
         public static IEndpointRouteBuilder UseDevicesServiceEndpoints(this IEndpointRouteBuilder endpoints)
             => endpoints.UseDevicesEndpoints();
