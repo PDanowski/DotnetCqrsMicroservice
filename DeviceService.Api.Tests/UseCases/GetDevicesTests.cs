@@ -1,97 +1,111 @@
-﻿using DeviceService.Api.UseCases;
+using DeviceService.Api.UseCases;
 using DeviceService.Queries;
-using Microsoft.VisualStudio.TestPlatform.TestHost;
-using Ogooreck.API;
-using static Ogooreck.API.ApiSpecification;
+using FluentAssertions;
+using System.Net;
+using System.Net.Http.Json;
 
 namespace DeviceService.Api.Tests.UseCases
 {
     public class GetDevicesTests : IClassFixture<GetDevicesFixture>
     {
-        private readonly GetDevicesFixture API;
+        private readonly GetDevicesFixture _fixture;
 
-        public GetDevicesTests(GetDevicesFixture api) =>
-            API = api;
-
-        [Fact]
-        public Task ValidRequest_With_NoParams_ShouldReturn_200() =>
-            API.Given(URI("/api/Devices/"))
-                .When(GET)
-                .Then(OK, RESPONSE_BODY(API.RegisteredDevices));
+        public GetDevicesTests(GetDevicesFixture fixture) => _fixture = fixture;
 
         [Fact]
-        public Task ValidRequest_With_Filter_ShouldReturn_SubsetOfRecords()
+        public async Task ValidRequest_With_NoParams_ShouldReturn_200()
         {
-            var registeredDevice = API.RegisteredDevices.First();
-            var filter = registeredDevice.Profile;
+            var response = await _fixture.Client.GetAsync("/api/Devices/");
 
-            return API.Given(URI($"/api/Devices/?filter={filter}"))
-                .When(GET)
-                .Then(OK, RESPONSE_BODY(new List<DeviceListItem> { registeredDevice }));
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            var body = await response.ReadJsonAsync<List<DeviceListItem>>();
+            body.Should().NotBeNull();
+            foreach (var device in _fixture.RegisteredDevices)
+            {
+                body!.Should().ContainEquivalentOf(device);
+            }
         }
 
         [Fact]
-        public Task ValidRequest_With_Paging_ShouldReturn_PageOfRecords()
+        public async Task ValidRequest_With_Filter_ShouldReturn_SubsetOfRecords()
         {
-            // Given
-            const int page = 2;
+            var registeredDevice = _fixture.RegisteredDevices.First();
+            var response = await _fixture.Client.GetAsync($"/api/Devices/?filter={registeredDevice.Profile}");
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            var body = await response.ReadJsonAsync<List<DeviceListItem>>();
+            body.Should().BeEquivalentTo(new List<DeviceListItem> { registeredDevice });
+        }
+
+        [Fact]
+        public async Task ValidRequest_With_Paging_ShouldReturn_PageOfRecords()
+        {
+            const int page = 1;
             const int pageSize = 1;
-            var pagedRecords = API.RegisteredDevices
-                .Skip(page - 1)
-                .Take(pageSize)
-                .ToList();
+            var expected = _fixture.RegisteredDevices.Skip(1).Take(1).ToList();
+            var expectedProfile = expected.Single().Profile;
 
-            return API.Given(URI($"/api/Devices/?page={page}&pageSize={pageSize}"))
-                .When(GET)
-                .Then(OK, RESPONSE_BODY(pagedRecords));
+            var response = await _fixture.Client.GetAsync($"/api/Devices/?filter={expectedProfile}&page={page}&pageSize={pageSize}");
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            var body = await response.ReadJsonAsync<List<DeviceListItem>>();
+            body.Should().BeEquivalentTo(expected);
         }
 
         [Fact]
-        public Task NegativePage_ShouldReturn_400() =>
-            API.Given(URI($"/api/Devices/?page={-20}"))
-                .When(GET)
-                .Then(BAD_REQUEST);
+        public async Task NegativePage_ShouldReturn_400()
+        {
+            var response = await _fixture.Client.GetAsync("/api/Devices/?page=-20");
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
 
         [Theory]
         [InlineData(0)]
         [InlineData(-20)]
-        public Task NegativeOrZeroPageSize_ShouldReturn_400(int pageSize) =>
-            API.Given(URI($"/api/Devices/?pageSize={pageSize}"))
-                .When(GET)
-                .Then(BAD_REQUEST);
+        public async Task NegativeOrZeroPageSize_ShouldReturn_400(int pageSize)
+        {
+            var response = await _fixture.Client.GetAsync($"/api/Devices/?pageSize={pageSize}");
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
     }
 
-
-    public class GetDevicesFixture : ApiSpecification<Program>, IAsyncLifetime
+    public class GetDevicesFixture : IAsyncLifetime
     {
+        private readonly WarehouseTestWebApplicationFactory _factory;
+        public HttpClient Client { get; }
         public List<DeviceListItem> RegisteredDevices { get; } = new();
 
-        public GetDevicesFixture() : base(new WarehouseTestWebApplicationFactory()) { }
+        public GetDevicesFixture()
+        {
+            _factory = new WarehouseTestWebApplicationFactory();
+            Client = _factory.CreateClient();
+        }
 
         public async Task InitializeAsync()
         {
-            var DevicesToRegister = new[]
+            var suffix = Guid.NewGuid().ToString("N");
+            var devicesToRegister = new[]
             {
-                new RegisterDeviceRequest("ABC123", "Desc1", "1.0", "Profile1"),
-                new RegisterDeviceRequest("DEF456", "Desc2", "2.0", "Profile2"),
-                new RegisterDeviceRequest("xyz001", "Desc3", "1.0.0.11", "Profile3")
+                new RegisterDeviceRequest("ABC123", "Desc1", "1.0", $"Profile1_{suffix}"),
+                new RegisterDeviceRequest("DEF456", "Desc2", "2.0", $"Profile2_{suffix}"),
+                new RegisterDeviceRequest("xyz001", "Desc3", "1.0.0.11", $"Profile3_{suffix}")
             };
 
-            foreach (var registerDevice in DevicesToRegister)
+            foreach (var registerDevice in devicesToRegister)
             {
-                var registerResponse = await Send(
-                    new ApiRequest(POST, URI("/api/Devices"), BODY(registerDevice))
-                );
+                var response = await Client.PostAsJsonAsync("/api/Devices", registerDevice);
+                response.StatusCode.Should().Be(HttpStatusCode.Created);
 
-                await CREATED(registerResponse);
-
-                var createdId = registerResponse.GetCreatedId<Guid>();
-
-                var (name, _, firmware, profileName) = registerDevice;
-                RegisteredDevices.Add(new DeviceListItem(createdId, $"{profileName}_{firmware}", name!));
+                var createdId = response.GetCreatedId();
+                RegisteredDevices.Add(new DeviceListItem(createdId, $"{registerDevice.ProfileName}_{registerDevice.FirmwareVersion}", registerDevice.Name!));
             }
         }
 
-        public Task DisposeAsync() => Task.CompletedTask;
+        public Task DisposeAsync()
+        {
+            Client.Dispose();
+            _factory.Dispose();
+            return Task.CompletedTask;
+        }
     }
 }

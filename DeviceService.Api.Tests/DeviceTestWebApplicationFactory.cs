@@ -1,29 +1,25 @@
-﻿using DeviceService.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 
 namespace DeviceService.Api.Tests
 {
     public class WarehouseTestWebApplicationFactory : WebApplicationFactory<Program>
     {
+        private readonly string _dbName = $"DevicesDb_{Guid.NewGuid()}";
+
         protected override IHost CreateHost(IHostBuilder builder)
         {
-            builder.ConfigureServices(services =>
+            builder.ConfigureAppConfiguration((_, configBuilder) =>
             {
-                services
-                    .AddTransient(s =>
-                    {
-                        var options = new DbContextOptionsBuilder<DeviceDbContext>();
-                        options.UseInMemoryDatabase($"DevicesDb");
-                        return options.Options;
-                    });
+                configBuilder.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["UseInMemoryDb"] = "true",
+                    ["InMemoryDatabaseName"] = _dbName
+                });
             });
 
-            var host = base.CreateHost(builder);
-
-            return host;
+            return base.CreateHost(builder);
         }
     }
 }

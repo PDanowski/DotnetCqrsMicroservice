@@ -5,7 +5,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services
     .AddRouting()
-    .AddDeviceServices()
+    .AddDeviceServices(builder.Configuration)
     .AddEndpointsApiExplorer()
     .AddSwaggerGen();
 
