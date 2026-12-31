@@ -42,7 +42,9 @@ namespace DeviceService.Api
 
         public static IEndpointRouteBuilder UseDevicesEndpoints(this IEndpointRouteBuilder endpoints) =>
             endpoints
+                .UseMonitoringProfileEndpoints()
                 .UseRegisterDeviceEndpoint()
+                .UseUpdateDeviceEndpoint()
                 .UseGetDevicesEndpoint()
                 .UseGetDeviceDetailsEndpoint();
     }

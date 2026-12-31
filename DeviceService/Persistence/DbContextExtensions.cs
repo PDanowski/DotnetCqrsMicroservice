@@ -18,5 +18,13 @@ namespace DeviceService.Persistence
 
         public static ValueTask<bool> DevicesWithGivenProfile(this DeviceDbContext dbContext, DeviceProfile deviceProfile, CancellationToken ct)
             => new(dbContext.Set<Device>().AnyAsync(product => product.DeviceProfile.Value == deviceProfile.Value, ct));
+
+        public static Task<MonitoringProfile?> FindMonitoringProfile(
+            this DeviceDbContext dbContext,
+            string code,
+            CancellationToken ct
+        ) => dbContext.MonitoringProfiles
+            .Include(profile => profile.Signals)
+            .SingleOrDefaultAsync(profile => profile.Code == code, ct);
     }
 }

@@ -53,13 +53,32 @@ namespace DeviceService.Api.Tests.UseCases
 
         public async Task InitializeAsync()
         {
-            var request = new RegisterDeviceRequest("ABC123", "Description", "1.0.0", $"ProfileName_{Guid.NewGuid():N}");
+            var monitoringProfileCode = $"monitor-{Guid.NewGuid():N}";
+            var profileResponse = await Client.PutAsJsonAsync(
+                $"/api/monitoring-profiles/{monitoringProfileCode}",
+                new MonitoringProfileRequest(monitoringProfileCode, ["temperature"])
+            );
+            profileResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
+            var request = new RegisterDeviceRequest(
+                "ABC123",
+                "Description",
+                "1.0.0",
+                $"ProfileName_{Guid.NewGuid():N}",
+                monitoringProfileCode
+            );
             var response = await Client.PostAsJsonAsync("/api/Devices", request);
 
             response.StatusCode.Should().Be(HttpStatusCode.Created);
             var id = response.GetCreatedId();
 
-            ExistingDevice = new DeviceDetails(id, $"{request.ProfileName}_{request.FirmwareVersion}", request.Name!, request.Description);
+            ExistingDevice = new DeviceDetails(
+                id,
+                $"{request.ProfileName}_{request.FirmwareVersion}",
+                request.Name!,
+                request.Description,
+                monitoringProfileCode,
+                ["temperature"]
+            );
         }
 
         public Task DisposeAsync()
