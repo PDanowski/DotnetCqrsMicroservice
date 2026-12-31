@@ -1,0 +1,5 @@
+{
+  "appHost": {
+    "path": "DeviceService.AppHost.csproj"
+  }
+}

@@ -3,6 +3,8 @@ using DeviceService.Api.Middlewares;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddServiceDefaults();
+
 builder.Services
     .AddRouting()
     .AddDeviceServices(builder.Configuration)
@@ -20,6 +22,8 @@ app.UseExceptionHandlingMiddleware()
     .ConfigureDevicesService(app.Configuration)
     .UseSwagger()
     .UseSwaggerUI();
+
+app.MapDefaultEndpoints();
 
 app.Run();
 
