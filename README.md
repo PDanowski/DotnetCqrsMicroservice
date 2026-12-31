@@ -2,6 +2,10 @@
 
 Architecture, business rules, and AI contributor context are documented in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/CONTEXT.md`](docs/CONTEXT.md).
 
+## AI contributor setup
+
+AI coding instructions are in [`AGENTS.md`](AGENTS.md). Read it before making changes; it links to the repository context and architecture guides.
+
 - .NET 11
 - Entity Framework Core
 - xUnit
@@ -34,7 +38,7 @@ dotnet run --project DeviceService.Api
 Aspire starts the Device API, MonitoringService worker, SQL Server, MongoDB, and RabbitMQ, then supplies their connection details. Monitoring profiles can be replaced with `PUT /api/monitoring-profiles/{code}` using a JSON body such as `{"code":"standard","signals":["temperature","voltage"]}` and listed with `GET /api/monitoring-profiles`. Device registration and updates publish events to `devices-topic`; MonitoringService also consumes measurement events from `monitoring-topic` and stores per-device history in MongoDB.
 
 ```bash
-dotnet run --project DeviceService.AppHost
+dotnet run --project AppHost
 ```
 
 Open the Aspire dashboard URL printed in the console to view both services, SQL Server, MongoDB, RabbitMQ, logs, traces, and health checks. Database data is stored in Docker volumes.

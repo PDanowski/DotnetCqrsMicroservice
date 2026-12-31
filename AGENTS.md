@@ -10,8 +10,9 @@ These instructions apply throughout this repository. Read [`docs/CONTEXT.md`](do
 
 ## Code and architecture
 
-- Keep HTTP concerns in `DeviceService.Api`, domain/query/SQL persistence concerns in `DeviceService`, RabbitMQ consumption and MongoDB persistence in `MonitoringService`, and Aspire resource wiring in `DeviceService.AppHost`.
+- Keep HTTP concerns in `DeviceService.Api`, domain/query/SQL persistence concerns in `DeviceService`, RabbitMQ consumption and MongoDB persistence in `MonitoringService`, and Aspire resource wiring in `AppHost`.
 - Follow the existing minimal-API endpoint and command/query patterns. Prefer existing validation helpers and explicit HTTP results over duplicated validation or hidden fallbacks.
+- All microservices should use lightweight CQRS: model writes and event-driven mutations as commands/handlers, and read use cases as queries. A write-only worker such as `MonitoringService` needs command handlers but does not need artificial query handlers or a separate read database.
 - Respect nullable reference types and the repository's warnings-as-errors build. Avoid suppressing warnings or adding unnecessary casts.
 - For EF Core changes, update the entity model, mapping, migration, and model snapshot together. Make migrations safe for existing rows and preserve profile/device foreign-key rules.
 - For device or monitoring event changes, keep the contracts, publishers/consumers, tests, and architecture documentation consistent. Device writes currently commit before event publication; do not imply atomic delivery.

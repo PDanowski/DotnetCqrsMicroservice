@@ -1,8 +1,8 @@
 using System.Text.Json;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using MonitoringService.Commands;
 using MonitoringService.Contracts;
-using MonitoringService.Processing;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 
@@ -10,7 +10,8 @@ namespace MonitoringService.Consumers;
 
 public sealed class RabbitMqTopicConsumer(
     IConnection connection,
-    DeviceMonitoringProcessor processor,
+    ProcessDeviceChangedCommandHandler processDeviceChanged,
+    ProcessMonitoringCommandHandler processMonitoring,
     ILogger<RabbitMqTopicConsumer> logger) : BackgroundService
 {
     private const string DevicesExchange = "devices-topic";
@@ -123,7 +124,10 @@ public sealed class RabbitMqTopicConsumer(
         {
             var message = JsonSerializer.Deserialize<DeviceChangedMessage>(delivery.Body.Span, JsonOptions)
                 ?? throw new InvalidDataException("Device-change message body is empty.");
-            await processor.ProcessDeviceChangedAsync(message, cancellationToken);
+            await processDeviceChanged.HandleAsync(
+                new ProcessDeviceChangedCommand(message),
+                cancellationToken
+            );
             return;
         }
 
@@ -131,7 +135,10 @@ public sealed class RabbitMqTopicConsumer(
         {
             var message = JsonSerializer.Deserialize<MonitoringMessage>(delivery.Body.Span, JsonOptions)
                 ?? throw new InvalidDataException("Monitoring message body is empty.");
-            await processor.ProcessMonitoringAsync(message, cancellationToken);
+            await processMonitoring.HandleAsync(
+                new ProcessMonitoringCommand(message),
+                cancellationToken
+            );
             return;
         }
 

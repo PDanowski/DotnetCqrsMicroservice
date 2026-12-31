@@ -37,11 +37,11 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for HTTP contracts, persistence schema, e
 - `DeviceService/Commands/`: registration command/handler.
 - `DeviceService/Queries/`: list and detail query behavior.
 - `DeviceService/Persistence/`: EF context, entity mappings, context extensions, and migrations.
-- `DeviceService.AppHost/`: Aspire resources and API wiring.
+- `AppHost/`: Aspire resources and wiring for all microservices.
 - `DeviceService.ServiceDefaults/`: shared Aspire telemetry, health, and service-discovery setup.
 - `DeviceService.Api.Tests/`: HTTP integration tests using a unique in-memory database and in-memory event publisher.
-- `MonitoringService/`: RabbitMQ consumer, message contracts, per-device monitoring model, processing rules, and MongoDB repository.
-- `MonitoringService.Tests/`: processing and BSON document serialization tests using a fake store.
+- `MonitoringService/`: RabbitMQ consumer, transport contracts, CQRS command handlers for device changes and monitoring values, per-device monitoring model, and MongoDB repository.
+- `MonitoringService.Tests/`: command-handler behavior and BSON document serialization tests using a fake store.
 
 ## Contributor workflow
 
@@ -73,7 +73,7 @@ dotnet run --project DeviceService.Api
 Run the integrated SQL Server/RabbitMQ environment:
 
 ```bash
-dotnet run --project DeviceService.AppHost
+dotnet run --project AppHost
 ```
 
 The API tests use EF Core InMemory and an in-memory event publisher; MonitoringService tests use a fake persistence store. Tests should not need Docker or external services. The AppHost uses SQL Server, MongoDB, and RabbitMQ.

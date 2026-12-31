@@ -1,38 +1,25 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using MongoDB.Bson;
+using MongoDB.Bson.Serialization;
 using MonitoringService.Contracts;
 using MonitoringService.Models;
 using MonitoringService.Persistence;
 
-namespace MonitoringService.Processing;
+namespace MonitoringService.Commands;
 
-public sealed class DeviceMonitoringProcessor(
+public sealed record ProcessMonitoringCommand(MonitoringMessage Message);
+
+public sealed class ProcessMonitoringCommandHandler(
     IDeviceMonitoringStore store,
-    ILogger<DeviceMonitoringProcessor> logger)
+    ILogger<ProcessMonitoringCommandHandler> logger)
 {
-    public async Task ProcessDeviceChangedAsync(
-        DeviceChangedMessage message,
+    public async Task HandleAsync(
+        ProcessMonitoringCommand command,
         CancellationToken cancellationToken)
     {
-        if (message.DeviceId == Guid.Empty ||
-            string.IsNullOrWhiteSpace(message.MonitoringProfileCode) ||
-            message.Signals is null ||
-            message.Signals.Any(string.IsNullOrWhiteSpace) ||
-            message.EventType is not ("device.created" or "device.updated"))
-            throw new InvalidDataException("Device-change message is missing required fields.");
-
-        var document = await store.FindAsync(message.DeviceId, cancellationToken)
-            ?? new DeviceMonitoring { DeviceId = message.DeviceId };
-
-        document.ApplyProfile(message.MonitoringProfileCode, message.Signals);
-        await store.SaveAsync(document, cancellationToken);
-    }
-
-    public async Task ProcessMonitoringAsync(
-        MonitoringMessage message,
-        CancellationToken cancellationToken)
-    {
+        var message = command.Message;
         if (message.DeviceId == Guid.Empty || message.Values is null)
             throw new InvalidDataException("Monitoring message is missing required fields.");
 
@@ -119,10 +106,10 @@ public sealed class DeviceMonitoringProcessor(
             return new BsonInt64(int64);
         if (decimal.TryParse(
                 value.GetRawText(),
-                System.Globalization.NumberStyles.Float,
-                System.Globalization.CultureInfo.InvariantCulture,
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
                 out var decimalValue))
-            return new BsonDecimal128(Decimal128.Parse(decimalValue.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            return new BsonDecimal128(Decimal128.Parse(decimalValue.ToString(CultureInfo.InvariantCulture)));
 
         return new BsonDouble(value.GetDouble());
     }
