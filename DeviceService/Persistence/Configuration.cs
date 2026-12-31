@@ -25,6 +25,23 @@ namespace DeviceService.Persistence
                 );
 
             device.OwnsOne(e => e.DeviceProfile);
+            device.Property(e => e.MonitoringProfileCode).IsRequired().HasMaxLength(200);
+            device.HasOne(e => e.MonitoringProfile)
+                .WithMany()
+                .HasForeignKey(e => e.MonitoringProfileCode)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            var monitoringProfile = modelBuilder.Entity<MonitoringProfile>();
+            monitoringProfile.HasKey(profile => profile.Code);
+            monitoringProfile.Property(profile => profile.Code).HasMaxLength(200);
+            monitoringProfile.HasMany(profile => profile.Signals)
+                .WithOne()
+                .HasForeignKey(signal => signal.MonitoringProfileCode)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            var signal = modelBuilder.Entity<MonitoredSignal>();
+            signal.HasKey(item => new { item.MonitoringProfileCode, item.Codename });
+            signal.Property(item => item.Codename).HasMaxLength(200);
         }
     }
 }

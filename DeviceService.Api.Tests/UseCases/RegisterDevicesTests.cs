@@ -22,7 +22,8 @@ namespace DeviceService.Api.Tests.UseCases
         {
             var uniqueRequest = validRequest with
             {
-                ProfileName = $"{validRequest.ProfileName}_{Guid.NewGuid():N}"
+                ProfileName = $"{validRequest.ProfileName}_{Guid.NewGuid():N}",
+                MonitoringProfileCode = await AddMonitoringProfile()
             };
 
             var response = await _client.PostAsJsonAsync("/api/Devices/", uniqueRequest);
@@ -33,6 +34,7 @@ namespace DeviceService.Api.Tests.UseCases
         [MemberData(nameof(InvalidRequests))]
         public async Task InvalidRequest_ShouldReturn_400(RegisterDeviceRequest invalidRequest)
         {
+            invalidRequest = invalidRequest with { MonitoringProfileCode = await AddMonitoringProfile() };
             var response = await _client.PostAsJsonAsync("/api/Devices", invalidRequest);
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }
@@ -41,7 +43,13 @@ namespace DeviceService.Api.Tests.UseCases
         public async Task RequestForExistingProfileShouldFail_ShouldReturn_409()
         {
             var sharedProfile = $"profile-{Guid.NewGuid():N}";
-            var request = new RegisterDeviceRequest(ValidName, ValidDescription, "0.0", sharedProfile);
+            var request = new RegisterDeviceRequest(
+                ValidName,
+                ValidDescription,
+                "0.0",
+                sharedProfile,
+                await AddMonitoringProfile()
+            );
 
             var created = await _client.PostAsJsonAsync("/api/Devices/", request);
             created.StatusCode.Should().Be(HttpStatusCode.Created);
@@ -55,17 +63,28 @@ namespace DeviceService.Api.Tests.UseCases
         private static string ValidProfileName => "Profile1";
         private const string ValidDescription = "Description1";
 
+        private async Task<string> AddMonitoringProfile()
+        {
+            var code = $"monitor-{Guid.NewGuid():N}";
+            var response = await _client.PutAsJsonAsync(
+                $"/api/monitoring-profiles/{code}",
+                new MonitoringProfileRequest(code, ["temperature"])
+            );
+            response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+            return code;
+        }
+
         public static TheoryData<RegisterDeviceRequest> ValidRequests = new()
         {
-            new RegisterDeviceRequest(ValidName, ValidDescription, ValidVersion, ValidProfileName),
-            new RegisterDeviceRequest(ValidName, null!, ValidVersion, ValidProfileName)
+            new RegisterDeviceRequest(ValidName, ValidDescription, ValidVersion, ValidProfileName, "monitor"),
+            new RegisterDeviceRequest(ValidName, null!, ValidVersion, ValidProfileName, "monitor")
         };
 
         public static TheoryData<RegisterDeviceRequest> InvalidRequests = new()
         {
-            new RegisterDeviceRequest(null!, ValidDescription, ValidVersion, ValidProfileName),
-            new RegisterDeviceRequest(ValidName, ValidDescription, null!, ValidProfileName),
-            new RegisterDeviceRequest(ValidName, ValidDescription, ValidVersion, null!)
+            new RegisterDeviceRequest(null!, ValidDescription, ValidVersion, ValidProfileName, "monitor"),
+            new RegisterDeviceRequest(ValidName, ValidDescription, null!, ValidProfileName, "monitor"),
+            new RegisterDeviceRequest(ValidName, ValidDescription, ValidVersion, null!, "monitor")
         };
 
         public void Dispose()

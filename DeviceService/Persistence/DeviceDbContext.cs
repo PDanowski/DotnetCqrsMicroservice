@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using DeviceService.Core.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace DeviceService.Persistence;
 public class DeviceDbContext : DbContext
@@ -7,6 +8,8 @@ public class DeviceDbContext : DbContext
         : base(options)
     {
     }
+
+    public DbSet<MonitoringProfile> MonitoringProfiles => Set<MonitoringProfile>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

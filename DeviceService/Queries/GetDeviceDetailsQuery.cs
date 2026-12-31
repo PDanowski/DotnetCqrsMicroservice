@@ -13,7 +13,9 @@ namespace DeviceService.Queries
         Guid Id,
         string Profile,
         string Name,
-        string? Description
+        string? Description,
+        string MonitoringProfileCode,
+        IReadOnlyList<string> Signals
     );
 
     public static class GetDeviceDetailsQuery
@@ -25,6 +27,8 @@ namespace DeviceService.Queries
         )
         {
             var device = await devices
+                .Include(item => item.MonitoringProfile)
+                .ThenInclude(profile => profile.Signals)
                 .SingleOrDefaultAsync(p => p.Id == query.DeviceId, ct);
 
             if (device == null)
@@ -34,7 +38,9 @@ namespace DeviceService.Queries
                 device.Id.Value,
                 device.DeviceProfile.Value,
                 device.Name,
-                device.Description
+                device.Description,
+                device.MonitoringProfile.Code,
+                device.MonitoringProfile.Signals.Select(signal => signal.Codename).ToArray()
             );
         }
     }

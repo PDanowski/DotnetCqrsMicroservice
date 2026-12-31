@@ -30,13 +30,45 @@ namespace DeviceService.Persistence.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("MonitoringProfileCode")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("MonitoringProfileCode");
+
                     b.ToTable("Device");
+                });
+
+            modelBuilder.Entity("DeviceService.Core.Models.MonitoringProfile", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Code");
+
+                    b.ToTable("MonitoringProfiles");
+                });
+
+            modelBuilder.Entity("DeviceService.Core.Models.MonitoredSignal", b =>
+                {
+                    b.Property<string>("MonitoringProfileCode")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Codename")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("MonitoringProfileCode", "Codename");
+
+                    b.ToTable("MonitoredSignals");
                 });
 
             modelBuilder.Entity("DeviceService.Core.Models.Device", b =>
@@ -60,6 +92,32 @@ namespace DeviceService.Persistence.Migrations
 
                     b.Navigation("DeviceProfile")
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("DeviceService.Core.Models.Device", b =>
+                {
+                    b.HasOne("DeviceService.Core.Models.MonitoringProfile", "MonitoringProfile")
+                        .WithMany()
+                        .HasForeignKey("MonitoringProfileCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("MonitoringProfile")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DeviceService.Core.Models.MonitoredSignal", b =>
+                {
+                    b.HasOne("DeviceService.Core.Models.MonitoringProfile", null)
+                        .WithMany("Signals")
+                        .HasForeignKey("MonitoringProfileCode")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DeviceService.Core.Models.MonitoringProfile", b =>
+                {
+                    b.Navigation("Signals");
                 });
 #pragma warning restore 612, 618
         }

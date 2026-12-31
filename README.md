@@ -1,15 +1,17 @@
 # Minimal API microservice with .NET 11 and CQRS
 
+Architecture, business rules, and AI contributor context are documented in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/CONTEXT.md`](docs/CONTEXT.md).
+
 - .NET 11
 - Entity Framework Core
 - xUnit
 - Docker
-- .NET Aspire
+- .NET Aspire (SQL Server, MongoDB, and RabbitMQ)
 
 ## Prerequisites
 
 - .NET SDK 11.x
-- Docker Desktop or another running Docker daemon (for the Aspire SQL Server resource)
+- Docker Desktop or another running Docker daemon (for Aspire SQL Server, MongoDB, and RabbitMQ resources)
 
 ## Build and test
 
@@ -29,15 +31,15 @@ dotnet run --project DeviceService.Api
 
 ## Run with .NET Aspire
 
-Aspire starts the API and a SQL Server container, then supplies the database connection string to the API.
+Aspire starts the Device API, MonitoringService worker, SQL Server, MongoDB, and RabbitMQ, then supplies their connection details. Monitoring profiles can be replaced with `PUT /api/monitoring-profiles/{code}` using a JSON body such as `{"code":"standard","signals":["temperature","voltage"]}` and listed with `GET /api/monitoring-profiles`. Device registration and updates publish events to `devices-topic`; MonitoringService also consumes measurement events from `monitoring-topic` and stores per-device history in MongoDB.
 
 ```bash
 dotnet run --project DeviceService.AppHost
 ```
 
-Open the Aspire dashboard URL printed in the console to view the API, SQL Server, logs, traces, and health checks. The SQL Server data is stored in a Docker volume.
+Open the Aspire dashboard URL printed in the console to view both services, SQL Server, MongoDB, RabbitMQ, logs, traces, and health checks. Database data is stored in Docker volumes.
 
-The test project continues to use an isolated in-memory database and does not require Docker.
+The API tests use an isolated in-memory database, and MonitoringService tests use a fake store; tests do not require Docker.
 
 ## CI
 
@@ -45,4 +47,4 @@ GitHub Actions uses .NET 11 to restore and build the full solution, including th
 
 `.github/workflows/ci.yml`
 
-CI does not start the Aspire AppHost or require Docker. The API tests use an isolated in-memory database; the SQL Server container is for local Aspire runs.
+CI does not start the Aspire AppHost or require Docker. API tests use an isolated in-memory database, and MonitoringService tests do not require external services.

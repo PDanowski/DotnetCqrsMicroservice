@@ -86,10 +86,16 @@ namespace DeviceService.Api.Tests.UseCases
             var suffix = Guid.NewGuid().ToString("N");
             var devicesToRegister = new[]
             {
-                new RegisterDeviceRequest("ABC123", "Desc1", "1.0", $"Profile1_{suffix}"),
-                new RegisterDeviceRequest("DEF456", "Desc2", "2.0", $"Profile2_{suffix}"),
-                new RegisterDeviceRequest("xyz001", "Desc3", "1.0.0.11", $"Profile3_{suffix}")
+                new RegisterDeviceRequest("ABC123", "Desc1", "1.0", $"Profile1_{suffix}", $"monitor-{suffix}"),
+                new RegisterDeviceRequest("DEF456", "Desc2", "2.0", $"Profile2_{suffix}", $"monitor-{suffix}"),
+                new RegisterDeviceRequest("xyz001", "Desc3", "1.0.0.11", $"Profile3_{suffix}", $"monitor-{suffix}")
             };
+
+            var profileResponse = await Client.PutAsJsonAsync(
+                $"/api/monitoring-profiles/monitor-{suffix}",
+                new MonitoringProfileRequest($"monitor-{suffix}", ["temperature"])
+            );
+            profileResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
             foreach (var registerDevice in devicesToRegister)
             {
