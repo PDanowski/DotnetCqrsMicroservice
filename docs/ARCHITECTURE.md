@@ -19,7 +19,9 @@ SQL Server                                     |
                                            MongoDB
 ```
 
-The request handlers are organized as commands and queries, but this is a lightweight CQRS organization within one service—not separate read/write databases, a mediator pipeline, or independently deployed services.
+All microservices follow lightweight CQRS: write use cases and event-driven state changes are modeled as commands with handlers; read use cases are modeled as queries. CQRS here is an application-code separation, not a requirement for separate read/write databases, a mediator pipeline, or independently deployed services.
+
+`DeviceService` has both command and query use cases. `MonitoringService` is currently a write-only worker, so it handles incoming events through command handlers and has no query side. Do not add artificial queries or a read database unless a read use case is introduced.
 
 ## Projects and responsibilities
 
@@ -27,8 +29,8 @@ The request handlers are organized as commands and queries, but this is a lightw
 | --- | --- |
 | `DeviceService.Api` | HTTP endpoints, request/response contracts, dependency registration, exception handling, and device-event publishing. |
 | `DeviceService` | Domain models, registration command, read queries, EF Core context, mappings, and migrations. |
-| `MonitoringService` | Background consumer for both topic exchanges, message validation, active-profile tracking, and MongoDB persistence. |
-| `DeviceService.AppHost` | Aspire application model: SQL Server, MongoDB, RabbitMQ, and service references. |
+| `MonitoringService` | Background consumer that dispatches device changes and monitoring values to CQRS command handlers; validates messages, updates active profiles, and persists monitoring state to MongoDB. It currently has no read queries. |
+| `AppHost` | Aspire application model for all microservices and shared infrastructure: SQL Server, MongoDB, RabbitMQ, and service references. |
 | `DeviceService.ServiceDefaults` | Shared Aspire service defaults, including health checks, service discovery, and telemetry. |
 | `DeviceService.Api.Tests` | HTTP-level tests using an isolated EF InMemory database and an in-memory event publisher. |
 | `MonitoringService.Tests` | Unit tests for profile activation, signal validation, and BSON document serialization. |
@@ -160,7 +162,7 @@ When `UseInMemoryDb=true`, the API registers `InMemoryDeviceEventPublisher` inst
 
 ## Aspire and runtime configuration
 
-- `DeviceService.AppHost` creates SQL Server resource `sql`, database `DeviceDb`, RabbitMQ resource `messaging`, MongoDB resource `mongo`, and database `monitoring`.
+- `AppHost` creates SQL Server resource `sql`, database `DeviceDb`, RabbitMQ resource `messaging`, MongoDB resource `mongo`, and database `monitoring`.
 - The API receives SQL Server and RabbitMQ references and is configured with `UseInMemoryDb=false`. MonitoringService receives RabbitMQ and MongoDB references.
 - SQL Server data uses an Aspire data volume. Aspire supplies resource connection details to the API.
 - MongoDB data uses an Aspire data volume.

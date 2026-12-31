@@ -3,39 +3,50 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
+using MonitoringService.Commands;
 using MonitoringService.Contracts;
 using MonitoringService.Models;
 using MonitoringService.Persistence;
-using MonitoringService.Processing;
 using Xunit;
 
 namespace MonitoringService.Tests;
 
-public sealed class DeviceMonitoringProcessorTests
+public sealed class MonitoringCommandHandlerTests
 {
     private readonly FakeDeviceMonitoringStore _store = new();
-    private readonly DeviceMonitoringProcessor _processor;
+    private readonly ProcessDeviceChangedCommandHandler _deviceChangedHandler;
+    private readonly ProcessMonitoringCommandHandler _monitoringHandler;
 
-    public DeviceMonitoringProcessorTests()
+    public MonitoringCommandHandlerTests()
     {
-        _processor = new DeviceMonitoringProcessor(_store, NullLogger<DeviceMonitoringProcessor>.Instance);
+        _deviceChangedHandler = new ProcessDeviceChangedCommandHandler(_store);
+        _monitoringHandler = new ProcessMonitoringCommandHandler(
+            _store,
+            NullLogger<ProcessMonitoringCommandHandler>.Instance
+        );
     }
+
+    private Task ProcessDeviceChangedAsync(DeviceChangedMessage message, CancellationToken cancellationToken) =>
+        _deviceChangedHandler.HandleAsync(new ProcessDeviceChangedCommand(message), cancellationToken);
+
+    private Task ProcessMonitoringAsync(MonitoringMessage message, CancellationToken cancellationToken) =>
+        _monitoringHandler.HandleAsync(new ProcessMonitoringCommand(message), cancellationToken);
 
     [Fact]
     public async Task ProfileChangeCreatesActiveProfileAndUnsupportedSignalsAreSkipped()
     {
         var deviceId = Guid.NewGuid();
-        await _processor.ProcessDeviceChangedAsync(
+        await ProcessDeviceChangedAsync(
             new DeviceChangedMessage("device.created", deviceId, "profile-a", ["temperature"]),
             CancellationToken.None
         );
-        await _processor.ProcessDeviceChangedAsync(
+        await ProcessDeviceChangedAsync(
             new DeviceChangedMessage("device.updated", deviceId, "profile-b", ["voltage"]),
             CancellationToken.None
         );
 
         var timestamp = DateTimeOffset.Parse("2026-12-31T04:00:00-05:00");
-        await _processor.ProcessMonitoringAsync(
+        await ProcessMonitoringAsync(
             new MonitoringMessage(
                 deviceId,
                 [
@@ -61,7 +72,7 @@ public sealed class DeviceMonitoringProcessorTests
     [Fact]
     public async Task MonitoringMessageForUnknownDeviceIsIgnored()
     {
-        await _processor.ProcessMonitoringAsync(
+        await ProcessMonitoringAsync(
             new MonitoringMessage(Guid.NewGuid(), [new MonitoringValue("temperature", JsonValue("20"), DateTimeOffset.UtcNow)]),
             CancellationToken.None
         );
@@ -74,22 +85,22 @@ public sealed class DeviceMonitoringProcessorTests
     {
         var deviceId = Guid.NewGuid();
         var timestamp = DateTimeOffset.Parse("2026-12-31T04:00:00Z");
-        await _processor.ProcessDeviceChangedAsync(
+        await ProcessDeviceChangedAsync(
             new DeviceChangedMessage("device.created", deviceId, "profile-a", ["temperature"]),
             CancellationToken.None
         );
-        await _processor.ProcessMonitoringAsync(
+        await ProcessMonitoringAsync(
             new MonitoringMessage(
                 deviceId,
                 [new MonitoringValue("temperature", JsonValue("21"), timestamp)]
             ),
             CancellationToken.None
         );
-        await _processor.ProcessDeviceChangedAsync(
+        await ProcessDeviceChangedAsync(
             new DeviceChangedMessage("device.updated", deviceId, "profile-b", ["voltage"]),
             CancellationToken.None
         );
-        await _processor.ProcessDeviceChangedAsync(
+        await ProcessDeviceChangedAsync(
             new DeviceChangedMessage("device.updated", deviceId, "profile-a", ["temperature", "humidity"]),
             CancellationToken.None
         );
@@ -106,12 +117,12 @@ public sealed class DeviceMonitoringProcessorTests
     public async Task InvalidAndUnsupportedValuesAreSkippedWhileValidValuesArePersisted()
     {
         var deviceId = Guid.NewGuid();
-        await _processor.ProcessDeviceChangedAsync(
+        await ProcessDeviceChangedAsync(
             new DeviceChangedMessage("device.created", deviceId, "profile-a", ["temperature"]),
             CancellationToken.None
         );
 
-        await _processor.ProcessMonitoringAsync(
+        await ProcessMonitoringAsync(
             new MonitoringMessage(
                 deviceId,
                 [
@@ -133,7 +144,7 @@ public sealed class DeviceMonitoringProcessorTests
     [Fact]
     public async Task InvalidDeviceChangeMessageIsRejectedWithoutSaving()
     {
-        var act = () => _processor.ProcessDeviceChangedAsync(
+        var act = () => ProcessDeviceChangedAsync(
             new DeviceChangedMessage("device.deleted", Guid.NewGuid(), "profile-a", ["temperature"]),
             CancellationToken.None
         );
@@ -146,11 +157,11 @@ public sealed class DeviceMonitoringProcessorTests
     public async Task MongoDocumentRoundTripsActiveProfileAndSignalEntries()
     {
         var deviceId = Guid.NewGuid();
-        await _processor.ProcessDeviceChangedAsync(
+        await ProcessDeviceChangedAsync(
             new DeviceChangedMessage("device.created", deviceId, "profile-a", ["temperature"]),
             CancellationToken.None
         );
-        await _processor.ProcessMonitoringAsync(
+        await ProcessMonitoringAsync(
             new MonitoringMessage(
                 deviceId,
                 [new MonitoringValue(
